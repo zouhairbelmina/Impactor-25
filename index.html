@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Asteroid Impact Simulation</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            overflow: hidden;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #000;
+        }
+        
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+        }
+        
+        /* Title header */
+        #title-header {
+            position: absolute;
+            top: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            background: rgba(10, 10, 15, 0.75);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            padding: 20px 50px;
+            border-radius: 16px;
+            border: 1px solid rgba(255, 70, 70, 0.2);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 
+                        inset 0 1px 0 rgba(255, 255, 255, 0.05);
+        }
+        
+        #title-header h1 {
+            font-size: 28px;
+            font-weight: 700;
+            color: #ff4646;
+            margin: 0;
+            letter-spacing: 6px;
+            text-shadow: 0 0 20px rgba(255, 70, 70, 0.5);
+            animation: pulse 3s ease-in-out infinite;
+        }
+        
+        #title-header p {
+            font-size: 12px;
+            font-weight: 400;
+            color: rgba(255, 255, 255, 0.5);
+            margin: 8px 0 0 0;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; text-shadow: 0 0 20px rgba(255, 70, 70, 0.5); }
+            50% { opacity: 0.8; text-shadow: 0 0 30px rgba(255, 70, 70, 0.8); }
+        }
+        
+        /* Asteroid info panel */
+        #asteroid-info {
+            position: absolute;
+            bottom: 40px;
+            left: 30px;
+            background: rgba(10, 10, 15, 0.7);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            color: #fff;
+            padding: 16px 20px;
+            border-radius: 12px;
+            border: 1px solid rgba(100, 200, 255, 0.15);
+            min-width: 240px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3),
+                        inset 0 1px 0 rgba(255, 255, 255, 0.05);
+            opacity: 1;
+            transition: opacity 0.5s ease, transform 0.5s ease;
+        }
+        
+        #asteroid-info.hidden {
+            opacity: 0;
+            transform: translateY(30px);
+            pointer-events: none;
+        }
+        
+        #asteroid-info h2 {
+            font-size: 11px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: #64c8ff;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(100, 200, 255, 0.2);
+        }
+        
+        #asteroid-info .data-item {
+            margin: 8px 0;
+            font-size: 11px;
+        }
+        
+        #asteroid-info .data-label {
+            font-size: 10px;
+        }
+        
+        #asteroid-info .data-value {
+            font-size: 12px;
+        }
+        
+        /* Data overlay panel */
+        #data-overlay {
+            position: absolute;
+            top: 140px;
+            right: 30px;
+            background: rgba(10, 10, 15, 0.7);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            color: #fff;
+            padding: 24px;
+            border-radius: 16px;
+            border: 1px solid rgba(255, 70, 70, 0.15);
+            min-width: 340px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3),
+                        inset 0 1px 0 rgba(255, 255, 255, 0.05);
+            opacity: 0;
+            transition: opacity 1s ease, transform 1s ease;
+            transform: translateX(30px);
+        }
+        
+        #data-overlay.visible {
+            opacity: 1;
+            transform: translateX(0);
+        }
+        
+        #data-overlay h2 {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 18px;
+            color: #ff4646;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid rgba(255, 70, 70, 0.2);
+        }
+        
+        .data-item {
+            margin: 14px 0;
+            font-size: 13px;
+            line-height: 1.8;
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+        }
+        
+        .data-label {
+            color: rgba(255, 255, 255, 0.6);
+            font-weight: 400;
+            font-size: 12px;
+            letter-spacing: 0.5px;
+        }
+        
+        .data-value {
+            color: #fff;
+            font-weight: 600;
+            font-size: 14px;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+        
+        /* Control button */
+        #controls {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+        
+        #restart-btn {
+            background: linear-gradient(135deg, rgba(255, 70, 70, 0.9), rgba(255, 107, 53, 0.9));
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 16px 40px;
+            font-family: 'Inter', sans-serif;
+            font-size: 14px;
+            font-weight: 600;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            box-shadow: 0 4px 20px rgba(255, 70, 70, 0.3);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+        
+        #restart-btn:hover {
+            background: linear-gradient(135deg, rgba(255, 70, 70, 1), rgba(255, 107, 53, 1));
+            transform: translateY(-3px);
+            box-shadow: 0 8px 30px rgba(255, 70, 70, 0.5);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+        
+        #restart-btn:active {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 20px rgba(255, 70, 70, 0.4);
+        }
+        
+        /* Loading indicator */
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #fff;
+            font-size: 24px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container"></div>
+    
+    <!-- Title Header -->
+    <div id="title-header">
+        <h1>⚠️ IMPACTOR 2025 ⚠️</h1>
+        <p>Asteroid Impact Simulation</p>
+    </div>
+    
+    <!-- Asteroid Info Panel -->
+    <div id="asteroid-info">
+        <h2>Asteroid Properties</h2>
+        <div class="data-item">
+            <span class="data-label">Mass:</span>
+            <span class="data-value">1.26×10¹⁰ kg</span>
+        </div>
+        <div class="data-item">
+            <span class="data-label">Diameter:</span>
+            <span class="data-value">200 m</span>
+        </div>
+        <div class="data-item">
+            <span class="data-label">Impact Velocity:</span>
+            <span class="data-value">18 km/s</span>
+        </div>
+    </div>
+    
+    <!-- Impact Data Panel -->
+    <div id="data-overlay">
+        <h2>Impact Data</h2>
+        <div class="data-item">
+            <span class="data-label">Kinetic Energy:</span>
+            <span class="data-value">2.0×10¹⁸ J</span>
+        </div>
+        <div class="data-item">
+            <span class="data-label">TNT Equivalent:</span>
+            <span class="data-value">~478 Mt</span>
+        </div>
+        <div class="data-item">
+            <span class="data-label">Damage Radius:</span>
+            <span class="data-value">12-13 km</span>
+        </div>
+        <div class="data-item">
+            <span class="data-label">Earthquake Magnitude:</span>
+            <span class="data-value">8.0</span>
+        </div>
+        <div class="data-item">
+            <span class="data-label">Estimated Casualties:</span>
+            <span class="data-value">50,000 - 500,000 people</span>
+        </div>
+    </div>
+    
+    <div id="controls">
+        <button id="restart-btn">Restart Animation</button>
+    </div>
+    
+    <div id="loading">Loading simulation...</div>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // ========================================
+        // SCENE SETUP
+        // ========================================
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.0001, 10000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+        
+        // ========================================
+        // LIGHTING - Sun as directional light
+        // ========================================
+        const sunLight = new THREE.DirectionalLight(0xffffff, 2);
+        sunLight.position.set(5, 0, 5);
+        scene.add(sunLight);
+        
+        const ambientLight = new THREE.AmbientLight(0x404040, 0.5);
+        scene.add(ambientLight);
+        
+        // ========================================
+        // STARFIELD BACKGROUND
+        // ========================================
+        const starsGeometry = new THREE.BufferGeometry();
+        const starsMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 0.02 });
+        const starsVertices = [];
+        
+        for (let i = 0; i < 15000; i++) {
+            const x = (Math.random() - 0.5) * 2000;
+            const y = (Math.random() - 0.5) * 2000;
+            const z = (Math.random() - 0.5) * 2000;
+            starsVertices.push(x, y, z);
+        }
+        
+        starsGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starsVertices, 3));
+        const starField = new THREE.Points(starsGeometry, starsMaterial);
+        scene.add(starField);
+        
+        // ========================================
+        // EARTH - More realistic with detailed texture
+        // ========================================
+        const earthRadius = 1;
+        const earthGeometry = new THREE.SphereGeometry(earthRadius, 128, 128);
+        
+        // Create highly detailed Earth texture
+        const canvas = document.createElement('canvas');
+        canvas.width = 2048;
+        canvas.height = 1024;
+        const ctx = canvas.getContext('2d');
+        
+        // Deep ocean base
+        ctx.fillStyle = '#001a33';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        // Ocean color variations
+        for (let i = 0; i < 100; i++) {
+            const x = Math.random() * canvas.width;
+            const y = Math.random() * canvas.height;
+            const radius = Math.random() * 200 + 100;
+            const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+            gradient.addColorStop(0, '#0a3d62');
+            gradient.addColorStop(1, '#001a33');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        
+        // Draw continents with realistic shapes
+        const continents = [
+            // North America-ish
+            { x: 300, y: 300, points: [[0,0], [200,50], [250,200], [200,350], [100,400], [50,300]] },
+            // South America-ish
+            { x: 400, y: 600, points: [[0,0], [80,100], [100,250], [60,300], [20,250], [10,100]] },
+            // Europe/Africa-ish
+            { x: 1000, y: 250, points: [[0,0], [150,20], [200,100], [180,300], [150,450], [100,500], [50,450], [30,300], [50,100]] },
+            // Asia-ish
+            { x: 1300, y: 200, points: [[0,0], [300,0], [400,100], [450,200], [400,300], [350,350], [250,300], [150,250], [100,150]] },
+            // Australia-ish
+            { x: 1600, y: 650, points: [[0,0], [150,0], [200,80], [150,150], [50,120]] }
+        ];
+        
+        continents.forEach(continent => {
+            ctx.save();
+            ctx.translate(continent.x, continent.y);
+            
+            // Draw continent with gradient
+            ctx.beginPath();
+            ctx.moveTo(continent.points[0][0], continent.points[0][1]);
+            continent.points.forEach(point => {
+                ctx.lineTo(point[0], point[1]);
+            });
+            ctx.closePath();
+            
+            // Land color
+            const landGradient = ctx.createRadialGradient(100, 100, 0, 100, 100, 200);
+            landGradient.addColorStop(0, '#3a6b35');
+            landGradient.addColorStop(0.5, '#5a8c3f');
+            landGradient.addColorStop(1, '#2d5a2b');
+            ctx.fillStyle = landGradient;
+            ctx.fill();
+            
+            // Add mountain ranges (darker areas)
+            ctx.fillStyle = 'rgba(101, 67, 33, 0.3)';
+            for (let i = 0; i < 5; i++) {
+                ctx.beginPath();
+                const mx = Math.random() * 200;
+                const my = Math.random() * 200;
+                ctx.arc(mx, my, Math.random() * 30 + 10, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            
+            ctx.restore();
+        });
+        
+        // Add polar ice caps
+        const iceGradient = ctx.createRadialGradient(canvas.width / 2, 0, 0, canvas.width / 2, 0, 200);
+        iceGradient.addColorStop(0, '#ffffff');
+        iceGradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = iceGradient;
+        ctx.fillRect(0, 0, canvas.width, 200);
+        
+        const iceGradient2 = ctx.createRadialGradient(canvas.width / 2, canvas.height, 0, canvas.width / 2, canvas.height, 200);
+        iceGradient2.addColorStop(0, '#ffffff');
+        iceGradient2.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = iceGradient2;
+        ctx.fillRect(0, canvas.height - 200, canvas.width, 200);
+        
+        // Add clouds
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+        for (let i = 0; i < 200; i++) {
+            ctx.beginPath();
+            ctx.arc(Math.random() * canvas.width, Math.random() * canvas.height, 
+                    Math.random() * 40 + 10, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        
+        const earthTexture = new THREE.CanvasTexture(canvas);
+        const earthMaterial = new THREE.MeshPhongMaterial({ 
+            map: earthTexture,
+            shininess: 15,
+            specular: 0x222222,
+            bumpScale: 0.002
+        });
+        
+        const earth = new THREE.Mesh(earthGeometry, earthMaterial);
+        scene.add(earth);
+        
+        // Earth atmosphere glow - more pronounced
+        const glowGeometry = new THREE.SphereGeometry(earthRadius * 1.08, 64, 64);
+        const glowMaterial = new THREE.MeshBasicMaterial({
+            color: 0x88ccff,
+            transparent: true,
+            opacity: 0.2,
+            side: THREE.BackSide
+        });
+        const earthGlow = new THREE.Mesh(glowGeometry, glowMaterial);
+        scene.add(earthGlow);
+        
+        // ========================================
+        // ASTEROID - Made much larger for visibility
+        // ========================================
+        const asteroidRadius = 0.08; // Much larger for visibility (80x scale-up)
+        const asteroidGeometry = new THREE.IcosahedronGeometry(asteroidRadius, 2);
+        
+        // Make it look rocky with deformation
+        const positions = asteroidGeometry.attributes.position;
+        for (let i = 0; i < positions.count; i++) {
+            const vertex = new THREE.Vector3(
+                positions.getX(i),
+                positions.getY(i),
+                positions.getZ(i)
+            );
+            vertex.multiplyScalar(0.85 + Math.random() * 0.3);
+            positions.setXYZ(i, vertex.x, vertex.y, vertex.z);
+        }
+        asteroidGeometry.computeVertexNormals();
+        
+        // Create rocky texture for asteroid
+        const asteroidCanvas = document.createElement('canvas');
+        asteroidCanvas.width = 512;
+        asteroidCanvas.height = 512;
+        const asteroidCtx = asteroidCanvas.getContext('2d');
+        
+        asteroidCtx.fillStyle = '#2a2a2a';
+        asteroidCtx.fillRect(0, 0, 512, 512);
+        
+        // Add rocky texture
+        for (let i = 0; i < 1000; i++) {
+            const gray = Math.floor(Math.random() * 100) + 30;
+            asteroidCtx.fillStyle = `rgb(${gray}, ${gray}, ${gray})`;
+            asteroidCtx.fillRect(Math.random() * 512, Math.random() * 512, 
+                                 Math.random() * 10 + 2, Math.random() * 10 + 2);
+        }
+        
+        // Add craters
+        for (let i = 0; i < 30; i++) {
+            const x = Math.random() * 512;
+            const y = Math.random() * 512;
+            const radius = Math.random() * 30 + 10;
+            const gradient = asteroidCtx.createRadialGradient(x, y, 0, x, y, radius);
+            gradient.addColorStop(0, '#1a1a1a');
+            gradient.addColorStop(1, '#3a3a3a');
+            asteroidCtx.fillStyle = gradient;
+            asteroidCtx.beginPath();
+            asteroidCtx.arc(x, y, radius, 0, Math.PI * 2);
+            asteroidCtx.fill();
+        }
+        
+        const asteroidTexture = new THREE.CanvasTexture(asteroidCanvas);
+        const asteroidMaterial = new THREE.MeshStandardMaterial({ 
+            map: asteroidTexture,
+            roughness: 0.95,
+            metalness: 0.05
+        });
+        const asteroid = new THREE.Mesh(asteroidGeometry, asteroidMaterial);
+        scene.add(asteroid);
+        
+        // ========================================
+        // ORBIT LINE around Earth
+        // ========================================
+        const orbitRadius = 3.5;
+        const orbitCurve = new THREE.EllipseCurve(0, 0, orbitRadius, orbitRadius, 0, 2 * Math.PI, false, 0);
+        const orbitPoints = orbitCurve.getPoints(100);
+        const orbitGeometry = new THREE.BufferGeometry().setFromPoints(
+            orbitPoints.map(p => new THREE.Vector3(p.x, 0, p.y))
+        );
+        const orbitMaterial = new THREE.LineBasicMaterial({ 
+            color: 0x4da6ff, 
+            transparent: true, 
+            opacity: 0.4 
+        });
+        const orbitLine = new THREE.Line(orbitGeometry, orbitMaterial);
+        scene.add(orbitLine);
+        
+        // ========================================
+        // DAMAGE RADIUS MARKER (13 km on Earth surface)
+        // ========================================
+        const damageRadius = 13 / 6371;
+        const damageCircle = new THREE.Mesh(
+            new THREE.CircleGeometry(damageRadius, 32),
+            new THREE.MeshBasicMaterial({ 
+                color: 0xff4500, 
+                transparent: true, 
+                opacity: 0,
+                side: THREE.DoubleSide 
+            })
+        );
+        damageCircle.rotation.x = -Math.PI / 2;
+        damageCircle.position.set(0.7, earthRadius, 0.3);
+        scene.add(damageCircle);
+        
+        // ========================================
+        // IMPACT EFFECTS
+        // ========================================
+        const shockwaveGeometry = new THREE.RingGeometry(0.01, 0.02, 32);
+        const shockwaveMaterial = new THREE.MeshBasicMaterial({ 
+            color: 0xff6600, 
+            transparent: true, 
+            opacity: 0,
+            side: THREE.DoubleSide 
+        });
+        const shockwave = new THREE.Mesh(shockwaveGeometry, shockwaveMaterial);
+        shockwave.position.set(0.7, earthRadius, 0.3);
+        shockwave.rotation.x = -Math.PI / 2;
+        scene.add(shockwave);
+        
+        const flashLight = new THREE.PointLight(0xffa500, 0, 5);
+        flashLight.position.set(0.7, earthRadius, 0.3);
+        scene.add(flashLight);
+        
+        // Explosion particles - more dramatic
+        const particlesGeometry = new THREE.BufferGeometry();
+        const particlesCount = 500;
+        const particlesPositions = [];
+        const particlesVelocities = [];
+        
+        for (let i = 0; i < particlesCount; i++) {
+            particlesPositions.push(0.7, earthRadius, 0.3);
+            particlesVelocities.push(
+                (Math.random() - 0.5) * 0.015,
+                Math.random() * 0.015,
+                (Math.random() - 0.5) * 0.015
+            );
+        }
+        
+        particlesGeometry.setAttribute('position', new THREE.Float32BufferAttribute(particlesPositions, 3));
+        const particlesMaterial = new THREE.PointsMaterial({ 
+            color: 0xff6600, 
+            size: 0.015, 
+            transparent: true, 
+            opacity: 0 
+        });
+        const particles = new THREE.Points(particlesGeometry, particlesMaterial);
+        scene.add(particles);
+        
+        // ========================================
+        // CAMERA SETUP
+        // ========================================
+        camera.position.set(5, 2, 5);
+        camera.lookAt(0, 0, 0);
+        
+        // ========================================
+        // ANIMATION VARIABLES
+        // ========================================
+        let animationState = 'intro';
+        let time = 0;
+        let impactTime = 0;
+        let animationStarted = true;
+        
+        // ========================================
+        // UI ELEMENTS
+        // ========================================
+        const dataOverlay = document.getElementById('data-overlay');
+        const asteroidInfo = document.getElementById('asteroid-info');
+        const restartBtn = document.getElementById('restart-btn');
+        const loading = document.getElementById('loading');
+        
+        loading.style.display = 'none';
+        
+        restartBtn.addEventListener('click', () => {
+            resetAnimation();
+        });
+        
+        function resetAnimation() {
+            time = 0;
+            impactTime = 0;
+            animationState = 'intro';
+            animationStarted = true;
+            dataOverlay.classList.remove('visible');
+            asteroidInfo.classList.add('hidden');
+            
+            asteroid.visible = true;
+            camera.position.set(5, 2, 5);
+            camera.lookAt(0, 0, 0);
+            
+            shockwave.scale.set(1, 1, 1);
+            shockwave.material.opacity = 0;
+            damageCircle.material.opacity = 0;
+            flashLight.intensity = 0;
+            particles.material.opacity = 0;
+            earthGlow.material.opacity = 0.2;
+            
+            const positions = particles.geometry.attributes.position.array;
+            for (let i = 0; i < particlesCount; i++) {
+                positions[i * 3] = 0.7;
+                positions[i * 3 + 1] = earthRadius;
+                positions[i * 3 + 2] = 0.3;
+            }
+            particles.geometry.attributes.position.needsUpdate = true;
+        }
+        
+        // ========================================
+        // ANIMATION LOOP
+        // ========================================
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            if (animationStarted) {
+                time += 0.01;
+                
+                earth.rotation.y += 0.0005;
+                earthGlow.rotation.y += 0.0005;
+                
+                asteroid.rotation.x += 0.02;
+                asteroid.rotation.y += 0.01;
+                
+                if (animationState === 'intro') {
+                    camera.position.x = 5 * Math.cos(time * 0.1);
+                    camera.position.z = 5 * Math.sin(time * 0.1);
+                    camera.position.y = 2 + Math.sin(time * 0.05);
+                    camera.lookAt(0, 0, 0);
+                    
+                    const orbitAngle = time * 0.5;
+                    asteroid.position.x = orbitRadius * Math.cos(orbitAngle);
+                    asteroid.position.z = orbitRadius * Math.sin(orbitAngle);
+                    asteroid.position.y = 0.5 + Math.sin(orbitAngle * 2) * 0.2;
+                    
+                    if (time > 8) {
+                        animationState = 'approach';
+                    }
+                }
+                else if (animationState === 'approach') {
+                    const approachProgress = (time - 8) / 5;
+                    const startX = orbitRadius * Math.cos(time * 0.5);
+                    const startZ = orbitRadius * Math.sin(time * 0.5);
+                    const startY = 0.5 + Math.sin(time) * 0.2;
+                    
+                    asteroid.position.x = startX + (0.7 - startX) * approachProgress;
+                    asteroid.position.z = startZ + (0.3 - startZ) * approachProgress;
+                    asteroid.position.y = startY + (earthRadius - startY) * approachProgress;
+                    
+                    const targetX = asteroid.position.x + 2;
+                    const targetZ = asteroid.position.z + 2;
+                    camera.position.x += (targetX - camera.position.x) * 0.02;
+                    camera.position.z += (targetZ - camera.position.z) * 0.02;
+                    camera.position.y = 2;
+                    camera.lookAt(asteroid.position);
+                    
+                    if (time > 13) {
+                        animationState = 'impact';
+                        impactTime = time;
+                    }
+                }
+                else if (animationState === 'impact') {
+                    asteroid.visible = false;
+                    
+                    const impactDuration = time - impactTime;
+                    
+                    if (impactDuration < 0.3) {
+                        flashLight.intensity = 100 * (1 - impactDuration / 0.3);
+                    } else {
+                        flashLight.intensity = 0;
+                    }
+                    
+                    if (impactDuration < 2) {
+                        const expansion = impactDuration * 2;
+                        shockwave.scale.set(1 + expansion * 6, 1 + expansion * 6, 1);
+                        shockwave.material.opacity = 0.9 * (1 - impactDuration / 2);
+                    }
+                    
+                    if (impactDuration > 0.5 && impactDuration < 3) {
+                        damageCircle.material.opacity = Math.min(0.7, (impactDuration - 0.5) * 0.3);
+                    }
+                    
+                    if (impactDuration < 2.5) {
+                        particles.material.opacity = 0.9 * (1 - impactDuration / 2.5);
+                        const positions = particles.geometry.attributes.position.array;
+                        for (let i = 0; i < particlesCount; i++) {
+                            positions[i * 3] += particlesVelocities[i * 3];
+                            positions[i * 3 + 1] += particlesVelocities[i * 3 + 1];
+                            positions[i * 3 + 2] += particlesVelocities[i * 3 + 2];
+                            particlesVelocities[i * 3 + 1] -= 0.0002; // Gravity
+                        }
+                        particles.geometry.attributes.position.needsUpdate = true;
+                    }
+                    
+                    if (impactDuration < 1) {
+                        camera.position.x += (Math.random() - 0.5) * 0.15;
+                        camera.position.y += (Math.random() - 0.5) * 0.15;
+                    }
+                    
+                    if (impactDuration > 1.5 && impactDuration < 1.6) {
+                        dataOverlay.classList.add('visible');
+                    }
+                    
+                    if (impactDuration > 3) {
+                        animationState = 'aftermath';
+                    }
+                }
+                else if (animationState === 'aftermath') {
+                    const zoomProgress = (time - impactTime - 3) / 5;
+                    camera.position.x = 2 + zoomProgress * 8;
+                    camera.position.y = 2 + zoomProgress * 3;
+                    camera.position.z = 2 + zoomProgress * 8;
+                    camera.lookAt(0, 0, 0);
+                    
+                    earthGlow.material.opacity = 0.2 + Math.sin(time * 2) * 0.08;
+                    
+                    if (damageCircle.material.opacity > 0) {
+                        damageCircle.material.opacity -= 0.005;
+                    }
+                    
+                    if (time > 18) {
+                        animationStarted = false;
+                    }
+                }
+            }
+            
+            renderer.render(scene, camera);
+        }
+        
+        // ========================================
+        // WINDOW RESIZE HANDLER
+        // ========================================
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        
+        animate();
+    </script>
+</body>
+</html>
